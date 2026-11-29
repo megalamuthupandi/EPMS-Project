@@ -709,10 +709,27 @@
     $("#toggle-password").onclick=()=>{const p=$("#login-password");p.type=p.type==="password"?"text":"password";};
     $("#login-theme-toggle").onclick=toggleTheme;$("#theme-toggle").onclick=toggleTheme;
     $("#logout-btn").onclick=()=>signOut();
-    $("#main-nav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
+    $("#main-nav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b){navigate(b.dataset.page);closeSidebar();}});
     $$("[data-page]").filter(el=>!$("#main-nav").contains(el)).forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
-    $("#menu-btn").onclick=()=>$("#sidebar").classList.add("sidebar-open");
-    $("#sidebar-close").onclick=()=>$("#sidebar").classList.remove("sidebar-open");
+    const sidebar = $("#sidebar");
+    const menuButton = $("#menu-btn");
+    const closeSidebar = () => {
+      sidebar.classList.remove("sidebar-open");
+      document.body.classList.remove("sidebar-visible");
+      menuButton?.setAttribute("aria-expanded", "false");
+    };
+    menuButton?.setAttribute("aria-controls", "sidebar");
+    menuButton?.setAttribute("aria-expanded", "false");
+    menuButton.onclick=()=>{
+      sidebar.classList.add("sidebar-open");
+      document.body.classList.add("sidebar-visible");
+      menuButton.setAttribute("aria-expanded", "true");
+    };
+    $("#sidebar-close").onclick=closeSidebar;
+    document.addEventListener("click", event => {
+      if (!document.body.classList.contains("sidebar-visible")) return;
+      if (!sidebar.contains(event.target) && !menuButton.contains(event.target)) closeSidebar();
+    });
     if(state.token){loadProfile().catch(()=>{setToken("");showLogin();});}else showLogin();
   }
   document.addEventListener("DOMContentLoaded",init);
