@@ -27,7 +27,9 @@ def register_company(payload: CompanyRegister, db: Session = Depends(get_db)):
         raise HTTPException(409, "Company code already exists")
     if db.scalar(select(User.id).where(User.email == payload.admin_email)):
         raise HTTPException(409, "Admin email already registered")
-    admin_role = db.scalar(select(Role).where(Role.name == "ADMIN"))
+    admin_role = db.scalar(
+        select(Role).where(func.lower(Role.name) == "admin")
+    )
     if not admin_role:
         raise HTTPException(500, "ADMIN role not found. Seed roles first.")
     company = Company(company_name=payload.company_name.strip(), company_code=code, is_active=True)
