@@ -71,8 +71,9 @@ def create_user(
     role = db.get(Role, payload.role_id)
     if not role:
         raise HTTPException(status_code=404, detail="Role not found")
-    if role.name.upper() == "ADMIN" and db.scalar(select(User.id).where(User.company_id == admin.company_id, User.role_id == role.id)):
-        raise HTTPException(status_code=409, detail="This company already has an ADMIN account")
+    allowed_roles = {"PM", "PROJECT_MANAGER", "TL", "TEAM_LEAD", "EMP", "EMPLOYEE"}
+    if role.name.strip().upper() not in allowed_roles:
+        raise HTTPException(status_code=400, detail="Only PM, TL, and EMP users can be created here")
 
     if payload.department_id is not None:
         from app.models.entities import Department
@@ -150,6 +151,9 @@ def update_user(
         role = db.get(Role, update_data["role_id"])
         if not role:
             raise HTTPException(status_code=404, detail="Role not found")
+        allowed_roles = {"PM", "PROJECT_MANAGER", "TL", "TEAM_LEAD", "EMP", "EMPLOYEE"}
+        if role.name.strip().upper() not in allowed_roles:
+            raise HTTPException(status_code=400, detail="Users can only be assigned PM, TL, or EMP roles")
 
     if "department_id" in update_data and update_data["department_id"] is not None:
         from app.models.entities import Department

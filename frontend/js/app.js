@@ -479,25 +479,26 @@
     $("#add-user").onclick=()=>openUserForm();
     try{
       const users=await api(`${API_PREFIX}/users/`);
-      root.querySelector("#users-content").innerHTML=renderTable(users,["id","company_user_id","employee_code","full_name","email","role_id","department_id","is_active"]);
+      root.querySelector("#users-content").innerHTML=renderTable(users,["id","company_user_id","employee_code","full_name","email","role_id","is_active"]);
       $$("[data-edit]").forEach(b=>b.onclick=()=>openUserForm(users.find(u=>u.id===+b.dataset.edit)));
       $$("[data-delete]").forEach(b=>b.onclick=async()=>{const id=+b.dataset.delete;if(!confirm(`Delete user #${id}?`))return;try{await api(`${API_PREFIX}/users/${id}`,{method:"DELETE"});toast("User deleted.");navigate("users");}catch(e){toast(e.message,"error");}});
     }catch(e){$("#users-content").innerHTML=`<p class="form-error">${esc(e.message)}</p>`;}
   }
   async function openUserForm(user=null) {
-    let roles=[],departments=[];
-    try{[roles,departments]=await Promise.all([api(`${API_PREFIX}/roles?limit=200`),api(`${API_PREFIX}/departments?limit=200`)]);}catch(e){toast(e.message,"error");return;}
+    let roles=[];
+    try{roles=await api(`${API_PREFIX}/roles?limit=200`);}catch(e){toast(e.message,"error");return;}
+    const allowedRoleNames = new Set(["PM","PROJECT_MANAGER","TL","TEAM_LEAD","EMP","EMPLOYEE"]);
+    roles = roles.filter(r => allowedRoleNames.has(String(r.name || "").trim().toUpperCase()));
     openModal(`<div class="modal-head"><h3>${user?"Edit":"Create"} user</h3><button class="modal-close" data-close-modal>×</button></div>
       <form id="user-form" class="stack-form">
       <label class="field">Full name<input name="full_name" required minlength="2" value="${esc(user?.full_name)}"></label>
       <label class="field">Email<input name="email" type="email" required value="${esc(user?.email)}"></label>
       ${user?"":'<label class="field">Password<input name="password" type="password" minlength="8" required></label>'}
-      <label class="field">Role<select name="role_id" required>${roles.map(r=>`<option value="${r.id}" ${r.id===user?.role_id?"selected":""}>${esc(r.name)}</option>`).join("")}</select></label>
-      <label class="field">Department<select name="department_id"><option value="">None</option>${departments.map(d=>`<option value="${d.id}" ${d.id===user?.department_id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
+      <label class="field">Role<select name="role_id" required>${roles.map(r=>`<option value="${r.id}" ${r.id===user?.role_id?"selected":""}>${esc(({PM:"PM (Project Manager)",PROJECT_MANAGER:"PM (Project Manager)",TL:"TL (Team Leader)",TEAM_LEAD:"TL (Team Leader)",EMP:"EMP (Employee)",EMPLOYEE:"EMP (Employee)"})[String(r.name).trim().toUpperCase()] || r.name)}</option>`).join("")}</select></label>
       ${user?`<label class="field">Active<select name="is_active"><option value="true" ${user.is_active?"selected":""}>Active</option><option value="false" ${!user.is_active?"selected":""}>Inactive</option></select></label>`:""}
       <div id="user-error" class="form-error"></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn btn-primary">Save</button></div></form>`);
     $("#user-form").onsubmit=async e=>{
-      e.preventDefault();const f=e.currentTarget,p={full_name:f.full_name.value.trim(),email:f.email.value.trim(),role_id:+f.role_id.value,department_id:f.department_id.value?+f.department_id.value:null};
+      e.preventDefault();const f=e.currentTarget,p={full_name:f.full_name.value.trim(),email:f.email.value.trim(),role_id:+f.role_id.value};
       if(!user)p.password=f.password.value;else{p.is_active=f.is_active.value==="true";}
       try{await api(`${API_PREFIX}/users/${user?user.id:""}`,{method:user?"PATCH":"POST",body:JSON.stringify(p)});closeModal();toast("User saved.");navigate("users");}
       catch(ex){$("#user-error").textContent=ex.message;}
