@@ -13,8 +13,7 @@ from app.routers.chat import router as chat_router
 from app.routers.task_options import router as task_options_router
 from app.routers.companies import router as companies_router
 from app.routers.completed_work import router as completed_work_router
-from app.database import Base, engine
-import app.models.entities  # register all SQLAlchemy models
+
 
 app = FastAPI(
     title="Enterprise Project Management API",
@@ -36,17 +35,6 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-
-@app.on_event("startup")
-def create_feature_tables():
-    # Create new feature tables and additive completion metadata without dropping data.
-    Base.metadata.create_all(bind=engine)
-    from sqlalchemy import text
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_by INTEGER REFERENCES users(id) ON DELETE SET NULL"))
-        conn.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ"))
-        conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS completed_by INTEGER REFERENCES users(id) ON DELETE SET NULL"))
-        conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ"))
 
 # Health API
 @app.get("/health", tags=["Health"])
