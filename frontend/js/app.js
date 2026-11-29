@@ -626,7 +626,8 @@
         area.dataset.hasOlder=data.has_older?"1":"0";
         area.insertAdjacentHTML("afterbegin",data.has_older?'<button id="chat-load-older" class="btn btn-secondary btn-sm">Load older messages</button>':"");
         if(data.has_older)$("#chat-load-older").onclick=async()=>{const first=$("#chat-messages").querySelector("[data-message-id]");if(first)await openProjectChat(projectId,+first.dataset.messageId,true);};
-        const wsUrl=`ws://127.0.0.1:8000/api/v1/chat/ws/${projectId}?token=${encodeURIComponent(state.token)}`;
+        const wsBase = API_BASE.replace(/^http/, "ws");
+        const wsUrl = `${wsBase}/api/v1/chat/ws/${projectId}?token=${encodeURIComponent(state.token)}`;
         chatSocket=new WebSocket(wsUrl);
         chatSocket.onmessage=ev=>{const event=JSON.parse(ev.data);if(event.type==="typing"&&event.user_id!==state.user?.id){$("#chat-typing").textContent=event.is_typing?`${event.name} is typing…`:"";}if(event.type==="message"&&event.message.sender_id!==state.user?.id){toast(`New message from ${event.message.sender_name}`);const box=$("#chat-messages");if(box&&!box.querySelector(`[data-message-id="${event.message.id}"]`)){box.insertAdjacentHTML("beforeend",chatMessageHtml(event.message));bindChatMessageActions(projectId);}}};
       }
