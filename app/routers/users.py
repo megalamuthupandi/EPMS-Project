@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.entities import User, Role
+from app.models.entities import User, Role, Company
 from app.core.security import hash_password
 from app.routers.auth import get_current_user
 from app.schemas.users import UserCreate, UserUpdate, UserResponse
@@ -80,6 +80,11 @@ def create_user(
         if not department:
             raise HTTPException(status_code=404, detail="Department not found")
 
+    # Lock the company row so concurrent user creation receives unique sequential IDs.
+    company_row = db.scalar(select(Company).where(Company.id == admin.company_id).with_for_update())
+    if not company_row:
+        raise HTTPException(status_code=404, detail="Company not found")
+    company_user_id = (db.scalar(select(func.max(User.company_user_id)).where(User.company_id == admin.company_id)) or 0) + 1
     company_users = db.scalars(select(User).where(User.company_id == admin.company_id)).all()
     role_prefix = {"ADMIN": "admin", "PROJECT_MANAGER": "pm", "TEAM_LEAD": "tl", "EMPLOYEE": "emp"}.get(role.name.upper(), "usr")
     code_letter = {"ADMIN": "a", "PROJECT_MANAGER": "P", "TEAM_LEAD": "T", "EMPLOYEE": "e"}.get(role.name.upper(), "u")
@@ -94,6 +99,7 @@ def create_user(
 
     user = User(
         company_id=admin.company_id,
+        company_user_id=company_user_id,
         employee_code=employee_code,
         full_name=payload.full_name,
         email=payload.email,

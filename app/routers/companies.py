@@ -27,16 +27,14 @@ def register_company(payload: CompanyRegister, db: Session = Depends(get_db)):
         raise HTTPException(409, "Company code already exists")
     if db.scalar(select(User.id).where(User.email == payload.admin_email)):
         raise HTTPException(409, "Admin email already registered")
-    admin_role = db.scalar(
-        select(Role).where(func.lower(Role.name) == "admin")
-    )
+    admin_role = db.scalar(select(Role).where(func.lower(Role.name) == "admin"))
     if not admin_role:
         raise HTTPException(500, "ADMIN role not found. Seed roles first.")
     company = Company(company_name=payload.company_name.strip(), company_code=code, is_active=True)
     db.add(company)
     try:
         db.flush()
-        admin = User(company_id=company.id, employee_code=f"admin{''.join(ch for ch in code if ch.isalpha())[:3].upper()}a001", full_name=payload.admin_full_name.strip(), email=payload.admin_email, password_hash=hash_password(payload.admin_password), role_id=admin_role.id, is_active=True)
+        admin = User(company_id=company.id, company_user_id=1, employee_code=f"admin{''.join(ch for ch in code if ch.isalpha())[:3].upper()}a001", full_name=payload.admin_full_name.strip(), email=payload.admin_email, password_hash=hash_password(payload.admin_password), role_id=admin_role.id, is_active=True)
         db.add(admin)
         db.commit()
         db.refresh(company)
@@ -44,7 +42,7 @@ def register_company(payload: CompanyRegister, db: Session = Depends(get_db)):
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "Company or Admin details already exist")
-    return {"company_id": company.id, "company_name": company.company_name, "company_code": company.company_code, "admin_user_id": admin.id, "admin_employee_code": admin.employee_code, "message": "Company and Admin account created"}
+    return {"company_id": company.id, "company_name": company.company_name, "company_code": company.company_code, "admin_user_id": admin.id, "admin_company_user_id": admin.company_user_id, "admin_employee_code": admin.employee_code, "message": "Company and Admin account created"}
 
 @router.get("/me")
 def my_company(user: User = Depends(get_current_user), db: Session = Depends(get_db)):

@@ -89,11 +89,15 @@ def register_user(
     company = db.scalar(select(Company).where(Company.company_code == payload.company_code.upper(), Company.is_active == True))
     if not company:
         raise HTTPException(status_code=404, detail="Company not found or inactive")
+    # Serialize allocations per company to prevent duplicate sequential IDs.
+    company = db.scalar(select(Company).where(Company.id == company.id).with_for_update())
+    company_user_id = (db.scalar(select(func.max(User.company_user_id)).where(User.company_id == company.id)) or 0) + 1
     employee_prefix = "emp" + "".join(ch for ch in company.company_code if ch.isalpha())[:3] + "e"
     count = db.scalar(select(func.count(User.id)).where(User.company_id == company.id, User.role_id == employee_role.id)) or 0
     employee_code = f"{employee_prefix}{count+1:03d}"
     user = User(
         company_id=company.id,
+        company_user_id=company_user_id,
         employee_code=employee_code,
         full_name=payload.full_name,
         email=payload.email,
@@ -299,6 +303,7 @@ def get_my_profile(
     return {
         "id": current_user.id,
         "company_id": current_user.company_id,
+        "company_user_id": current_user.company_user_id,
         "employee_code": current_user.employee_code,
         "full_name": current_user.full_name,
         "email": current_user.email,

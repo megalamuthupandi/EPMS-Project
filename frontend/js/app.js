@@ -1,7 +1,8 @@
 /* EPMS Frontend - API-connected application */
 (() => {
   "use strict";
-  const API_BASE = "https://epms-backend-api-2026.onrender.com";
+
+  const API_BASE = "http://127.0.0.1:8000";
   const API_PREFIX = "/api/v1";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -115,11 +116,9 @@
     $("#user-avatar").textContent = (state.user?.full_name || "U").trim().charAt(0).toUpperCase();
     const roleKey = String(state.roleName || "Member").trim().toUpperCase();
     const displayRole = roleKey.replace(/_/g, " ");
-    const userId = state.user?.id;
-    const roleIdLabel = ({ADMIN:"ADMIN", PROJECT_MANAGER:"PM", TEAM_LEAD:"TL", EMPLOYEE:"EMPLOYEE"})[roleKey] || displayRole;
-    const roleSerialId = state.user?.role_serial_id;
-    $("#header-role").textContent = userId != null
-      ? `${displayRole} · EMP ID: ${userId}${roleSerialId != null ? `\n${roleIdLabel} ID: ${roleSerialId}` : ""}`
+    const companyUserId = state.user?.company_user_id;
+    $("#header-role").textContent = companyUserId != null
+      ? `${displayRole} · Company User ID: ${companyUserId}`
       : displayRole;
     const isAdmin = state.roleName.toUpperCase() === "ADMIN";
     $$(".admin-nav").forEach(el => el.classList.toggle("hidden", !isAdmin));
@@ -204,7 +203,7 @@
         <div id="company-signup-error" class="form-error"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn btn-primary">Create company</button></div>
       </form>`);
-    $("#company-signup-form").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;try{const result=await api(`${API_PREFIX}/companies/register`,{method:"POST",public:true,noLogout:true,body:JSON.stringify({company_name:f.company_name.value.trim(),company_code:f.company_code.value.trim(),admin_full_name:f.admin_full_name.value.trim(),admin_email:f.admin_email.value.trim(),admin_password:f.admin_password.value})});closeModal();$("#login-company-code").value=result.company_code;$("#login-email").value=f.admin_email.value.trim();toast(`Company created. Admin ID: ${result.admin_employee_code}`);}catch(ex){$("#company-signup-error").textContent=ex.message;}};
+    $("#company-signup-form").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;try{const result=await api(`${API_PREFIX}/companies/register`,{method:"POST",public:true,noLogout:true,body:JSON.stringify({company_name:f.company_name.value.trim(),company_code:f.company_code.value.trim(),admin_full_name:f.admin_full_name.value.trim(),admin_email:f.admin_email.value.trim(),admin_password:f.admin_password.value})});closeModal();$("#login-company-code").value=result.company_code;$("#login-email").value=f.admin_email.value.trim();toast(`Company created. Admin Company User ID: ${result.admin_company_user_id}`);}catch(ex){$("#company-signup-error").textContent=ex.message;}};
   }
 
   function openForgotPassword() {
@@ -480,7 +479,7 @@
     $("#add-user").onclick=()=>openUserForm();
     try{
       const users=await api(`${API_PREFIX}/users/`);
-      root.querySelector("#users-content").innerHTML=renderTable(users,["id","employee_code","full_name","email","role_id","department_id","is_active"]);
+      root.querySelector("#users-content").innerHTML=renderTable(users,["id","company_user_id","employee_code","full_name","email","role_id","department_id","is_active"]);
       $$("[data-edit]").forEach(b=>b.onclick=()=>openUserForm(users.find(u=>u.id===+b.dataset.edit)));
       $$("[data-delete]").forEach(b=>b.onclick=async()=>{const id=+b.dataset.delete;if(!confirm(`Delete user #${id}?`))return;try{await api(`${API_PREFIX}/users/${id}`,{method:"DELETE"});toast("User deleted.");navigate("users");}catch(e){toast(e.message,"error");}});
     }catch(e){$("#users-content").innerHTML=`<p class="form-error">${esc(e.message)}</p>`;}
@@ -626,7 +625,7 @@
         area.dataset.hasOlder=data.has_older?"1":"0";
         area.insertAdjacentHTML("afterbegin",data.has_older?'<button id="chat-load-older" class="btn btn-secondary btn-sm">Load older messages</button>':"");
         if(data.has_older)$("#chat-load-older").onclick=async()=>{const first=$("#chat-messages").querySelector("[data-message-id]");if(first)await openProjectChat(projectId,+first.dataset.messageId,true);};
-        const wsUrl = `wss://epms-backend-api-2026.onrender.com/api/v1/chat/ws/${projectId}?token=${encodeURIComponent(state.token)}`;
+        const wsUrl=`ws://127.0.0.1:8000/api/v1/chat/ws/${projectId}?token=${encodeURIComponent(state.token)}`;
         chatSocket=new WebSocket(wsUrl);
         chatSocket.onmessage=ev=>{const event=JSON.parse(ev.data);if(event.type==="typing"&&event.user_id!==state.user?.id){$("#chat-typing").textContent=event.is_typing?`${event.name} is typing…`:"";}if(event.type==="message"&&event.message.sender_id!==state.user?.id){toast(`New message from ${event.message.sender_name}`);const box=$("#chat-messages");if(box&&!box.querySelector(`[data-message-id="${event.message.id}"]`)){box.insertAdjacentHTML("beforeend",chatMessageHtml(event.message));bindChatMessageActions(projectId);}}};
       }

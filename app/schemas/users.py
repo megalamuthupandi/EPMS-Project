@@ -20,6 +20,7 @@ class UserUpdate(BaseModel):
 class UserResponse(BaseModel):
     id: int
     company_id: int
+    company_user_id: int
     employee_code: str
     full_name: str
     email: EmailStr

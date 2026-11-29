@@ -51,7 +51,9 @@ class RolePermission(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("company_id", "company_user_id", name="uq_users_company_user_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
+    company_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     employee_code: Mapped[str] = mapped_column(String(80), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
